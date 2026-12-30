@@ -1,0 +1,41 @@
+name: Auto-Update NSE F&O Live Scanner Data
+
+on:
+  schedule:
+    # Mon-Fri every 5 minutes on staggered off-minute slots during NSE market hours (09:17-15:27 IST)
+    # 03:47-09:57 UTC = 09:17-15:27 IST
+    - cron: "47,52,57 3 * * 1-5"
+    - cron: "2,7,12,17,22,27,32,37,42,47,52,57 4-9 * * 1-5"
+    # Market close & post-close settlement (15:32, 15:47, 16:17 IST)
+    - cron: "2,17,47 10 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nse-fo-live-scanner-auto-update
+  cancel-in-progress: false
+
+jobs:
+  update-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch latest GitHub feeds & live NSE intraday quotes
+        run: python3 update_fo_data.py
+
+      - name: Commit & push refreshed dashboard data
+        run: |
+          git config user.name "NSE F&O Scanner Auto-Updater"
+          git config user.email "actions@github.com"
+          git add fo_live_data.json index.html
+          git diff --staged --quiet || git commit -m "chore: auto-refresh live NSE F&O scanner data"
+          git push
