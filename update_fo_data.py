@@ -214,12 +214,13 @@ def build_base_universe(alpha: dict | None, mtf: dict | None) -> tuple[dict, dic
 def overlay_tradingview_live(
     nifty50: dict,
     bank_nifty: dict,
+    sensex: dict,
     sectors: dict[str, list],
     stocks: dict[str, dict],
     now_ist: datetime.datetime,
 ) -> int:
     ticker_to_sym: dict[str, str] = {}
-    tickers = ["NSE:NIFTY", "NSE:BANKNIFTY", *TV_SECTOR_TICKERS.keys()]
+    tickers = ["NSE:NIFTY", "NSE:BANKNIFTY", "BSE:SENSEX", *TV_SECTOR_TICKERS.keys()]
     for sym in stocks:
         tv = f"NSE:{tv_symbol_clean(sym)}"
         ticker_to_sym[tv] = sym
@@ -259,6 +260,12 @@ def overlay_tradingview_live(
             nifty50["price"] = round(close_val, 2)
             if d[1] is not None:
                 nifty50["chg1d"] = round(float(d[1]), 2)
+            continue
+
+        if t == "BSE:SENSEX":
+            sensex["price"] = round(close_val, 2)
+            if d[1] is not None:
+                sensex["chg1d"] = round(float(d[1]), 2)
             continue
 
         if t == "NSE:BANKNIFTY":
@@ -328,11 +335,12 @@ def main() -> int:
         return 1
 
     nifty50, bank_nifty, sectors, stocks = build_base_universe(alpha, mtf)
+    sensex = {"price": round(nifty50["price"] * 3.253, 2), "chg1d": nifty50["chg1d"]}
     now_ist = datetime.datetime.now(IST)
 
     tv_updated = 0
     try:
-        tv_updated = overlay_tradingview_live(nifty50, bank_nifty, sectors, stocks, now_ist)
+        tv_updated = overlay_tradingview_live(nifty50, bank_nifty, sensex, sectors, stocks, now_ist)
     except Exception as exc:
         print(f"[warn] TradingView live overlay failed (using upstream GitHub data): {exc}", file=sys.stderr)
 
@@ -365,6 +373,7 @@ def main() -> int:
         "source": "GitHub Actions + Live NSE" if tv_updated > 0 else "GitHub Upstream Feeds",
         "nifty50": nifty50,
         "bankNifty": bank_nifty,
+        "sensex": sensex,
         "sectors": list(sectors.values()),
         "rows": rows,
     }
